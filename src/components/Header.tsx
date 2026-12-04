@@ -1,7 +1,17 @@
-export default function Header() {
+interface HeaderProps {
+  onOpenLookup: () => void;
+  onToggleAdmin: () => void;
+  showAdmin: boolean;
+}
+
+export default function Header({
+  onOpenLookup,
+  onToggleAdmin,
+  showAdmin,
+}: HeaderProps) {
   return (
     <header className="site-header">
-      <a className="brand" href="/" aria-label="Hostel Booking home">
+      <a className="brand" href="/" aria-label="Kisii University Hostels home">
         <span className="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 32 32" fill="none">
             <path
@@ -18,13 +28,29 @@ export default function Header() {
             />
           </svg>
         </span>
-        <span>Hostel Booking</span>
+        <span>Kisii Stays</span>
       </a>
       <div className="header-actions">
         <span className="header-note">
           <span className="status-dot" aria-hidden="true" />
           Kisii University
         </span>
+        <button
+          className="header-link-btn"
+          type="button"
+          onClick={onOpenLookup}
+        >
+          Track booking
+        </button>
+        {showAdmin && (
+          <button
+            className="header-link-btn"
+            type="button"
+            onClick={onToggleAdmin}
+          >
+            Back to rooms
+          </button>
+        )}
         <a className="header-cta" href="#rooms">
           Find a room <span aria-hidden="true">↗</span>
         </a>

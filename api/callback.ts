@@ -1,26 +1,32 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { isAuthorizedCallback } from "../lib/auth.js";
+import { processStkCallback } from "../lib/domain/payment.js";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export default function handler(
+export default async function handler(
   request: VercelRequest,
   response: VercelResponse,
-): void {
+): Promise<void> {
   if (request.method !== "POST") {
     response.setHeader("Allow", "POST");
     response.status(405).json({ error: "Method not allowed." });
     return;
   }
 
-  const requestBody: unknown = request.body;
-  const body = isRecord(requestBody) ? requestBody.Body : undefined;
-  const stkCallback = isRecord(body) ? body.stkCallback : undefined;
-  if (isRecord(stkCallback)) {
-    // TODO: Match CheckoutRequestID, verify the paid amount, and update the
-    // booking and room in a transaction before confirming payment.
+  if (!isAuthorizedCallback(request)) {
+    response.status(403).json({ error: "Unauthorized callback." });
+    return;
   }
 
-  response.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
+  try {
+    const result = await processStkCallback(request.body);
+    if (!result.accepted) {
+      response.status(400).json({ ResultCode: 1, ResultDesc: result.reason ?? "Invalid payload" });
+      return;
+    }
+    response.status(200).json({ ResultCode: 0, ResultDesc: "Accepted" });
+  } catch (error: unknown) {
+    console.error("Callback processing error:", error);
+    // Return 500 so Daraja can retry if transient DB failure occurred
+    response.status(500).json({ ResultCode: 1, ResultDesc: "Transient processing error" });
+  }
 }

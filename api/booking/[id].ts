@@ -1,5 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { getPool } from "../../lib/db.js";
+import { extractBearerOrQueryToken } from "../../lib/auth.js";
+import {
+  BookingDomainError,
+  getAuthorizedBookingStatus,
+} from "../../lib/domain/booking.js";
 
 export default async function handler(
   request: VercelRequest,
@@ -11,28 +15,24 @@ export default async function handler(
     return;
   }
 
-  const id = request.query.id;
-  if (
-    typeof id !== "string" ||
-    !/^[1-9]\d*$/.test(id) ||
-    !Number.isSafeInteger(Number(id))
-  ) {
-    response.status(400).json({ error: "A valid booking id is required." });
+  const idParam = request.query.id;
+  const refOrId = Array.isArray(idParam) ? idParam[0] : idParam;
+  if (typeof refOrId !== "string" || !refOrId.trim()) {
+    response.status(400).json({ error: "A valid booking reference or id is required." });
     return;
   }
 
+  const token = extractBearerOrQueryToken(request, "token");
+
   try {
-    const result = await getPool().query(
-      "SELECT status FROM bookings WHERE id = $1",
-      [id],
-    );
-    if (result.rowCount === 0) {
-      response.status(404).json({ error: "Booking not found." });
+    const detail = await getAuthorizedBookingStatus(refOrId.trim(), token, true);
+    response.setHeader("Cache-Control", "no-store");
+    response.status(200).json(detail);
+  } catch (error: unknown) {
+    if (error instanceof BookingDomainError) {
+      response.status(error.statusCode).json({ error: error.message });
       return;
     }
-
-    response.status(200).json({ status: result.rows[0].status });
-  } catch (error: unknown) {
     console.error("Could not load booking status:", error);
     response.status(500).json({ error: "Could not load booking status." });
   }

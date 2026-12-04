@@ -14,7 +14,13 @@ interface BookingModalProps {
   onBooked: (confirmation: BookingConfirmation) => void;
 }
 
-const PHONE_PATTERN = /^254[17]\d{8}$/;
+function normalizePhoneClient(raw: string): string | null {
+  const stripped = raw.trim().replace(/[\s\-()]/g, "");
+  let candidate = stripped.startsWith("+") ? stripped.slice(1) : stripped;
+  if (/^0[17]\d{8}$/.test(candidate)) candidate = `254${candidate.slice(1)}`;
+  else if (/^[17]\d{8}$/.test(candidate)) candidate = `254${candidate}`;
+  return /^254[17]\d{8}$/.test(candidate) ? candidate : null;
+}
 
 export default function BookingModal({
   room,
@@ -23,10 +29,17 @@ export default function BookingModal({
   onBooked,
 }: BookingModalProps) {
   const [name, setName] = useState("");
+  const [regNo, setRegNo] = useState("");
   const [phone, setPhone] = useState("");
   const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
   const [requestError, setRequestError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [idempotencyKey] = useState(() =>
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  );
+
   const nameInput = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
 
@@ -65,35 +78,43 @@ export default function BookingModal({
     };
   }, [isSubmitting, onClose]);
 
-  function validate(): boolean {
+  function validate(): string | null {
     const nextErrors: { name?: string; phone?: string } = {};
     if (name.trim().length < 2) {
-      nextErrors.name = "Enter your full name.";
+      nextErrors.name = "Enter your full name (at least 2 characters).";
     }
-    if (!PHONE_PATTERN.test(phone.trim())) {
-      nextErrors.phone = "Use a Kenyan number, e.g. 254712345678.";
+    const normalized = normalizePhoneClient(phone);
+    if (!normalized) {
+      nextErrors.phone = "Enter a valid Kenyan mobile number (e.g. 0712345678 or 254712345678).";
     }
     setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+    return Object.keys(nextErrors).length === 0 ? normalized : null;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setRequestError("");
-    if (!validate()) return;
+    const normalizedPhone = validate();
+    if (!normalizedPhone) return;
 
     const data: BookingData = {
       name: name.trim(),
-      phone: phone.trim(),
+      phone: normalizedPhone,
       room_id: unit.id,
+      reg_no: regNo.trim() || undefined,
+      idempotency_key: idempotencyKey,
     };
+
     setIsSubmitting(true);
     try {
       const booking = await bookRoom(data);
       onBooked({
         bookingId: booking.booking_id,
+        bookingRef: booking.booking_ref,
+        statusToken: booking.status_token,
+        expiresAt: booking.expires_at,
         studentName: data.name,
-        phone: data.phone,
+        phone: normalizedPhone,
         selection: { room, unit },
       });
     } catch (error: unknown) {
@@ -133,22 +154,26 @@ export default function BookingModal({
           ×
         </button>
         <div className="modal-kicker">
-          <span className="modal-kicker-icon" aria-hidden="true">⌂</span>
-          YOUR NEXT HOME
+          <span aria-hidden="true">⌂</span>
+          5-MINUTE ROOM HOLD
         </div>
-        <h2 id="booking-title">Book your room</h2>
+        <h2 id="booking-title">Reserve unit {unit.room_number}</h2>
         <p id="booking-description" className="modal-intro">
-          Enter your details and we’ll send a secure M-Pesa payment prompt to your phone.
+          We’ll hold this room for 5 minutes and send an M-Pesa STK Push prompt to your phone.
         </p>
+
         <div className="booking-room-summary">
           <div>
-            <span className="summary-label">SELECTED ROOM</span>
-            <strong>{room.name} · {unit.room_number}</strong>
+            <span className="summary-label">
+              {room.hostel ? room.hostel.name.toUpperCase() : "SELECTED UNIT"}
+            </span>
+            <strong>{room.name} · Unit {unit.room_number}</strong>
           </div>
           <strong className="summary-price">
             KES {room.price.toLocaleString("en-KE")}
           </strong>
         </div>
+
         <ul className="booking-unit-features" aria-label={`Features of room ${unit.room_number}`}>
           {unit.features.map((feature) => (
             <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>
@@ -174,19 +199,29 @@ export default function BookingModal({
             {errors.name && <span className="field-error" id="name-error">{errors.name}</span>}
           </label>
 
+          <label className="form-field" htmlFor="student-reg">
+            <span>Kisii University Reg. No. (optional)</span>
+            <input
+              id="student-reg"
+              type="text"
+              placeholder="e.g. IN14/00123/23"
+              value={regNo}
+              onChange={(event) => setRegNo(event.target.value)}
+              onKeyDown={handleInputKeyDown}
+            />
+          </label>
+
           <label className="form-field" htmlFor="student-phone">
             <span>M-Pesa phone number</span>
             <input
-              className={`phone-input ${errors.phone ? "has-error" : ""}`}
               id="student-phone"
               type="tel"
-              inputMode="numeric"
+              inputMode="tel"
               autoComplete="tel"
-              placeholder="2547XXXXXXXX"
+              placeholder="0712 345 678 or 254712345678"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
               onKeyDown={handleInputKeyDown}
-              aria-label="Phone number in international format beginning with 254"
               aria-invalid={Boolean(errors.phone)}
               aria-describedby={errors.phone ? "phone-error" : "phone-hint"}
               required
@@ -194,28 +229,30 @@ export default function BookingModal({
             {errors.phone ? (
               <span className="field-error" id="phone-error">{errors.phone}</span>
             ) : (
-              <span className="field-hint" id="phone-hint">Include the country code, e.g. 254712345678.</span>
+              <span className="field-hint" id="phone-hint">
+                Safaricom or Airtel Money number (07XX, 01XX, or 2547XX).
+              </span>
             )}
           </label>
 
           {requestError && (
             <p className="form-request-error" role="alert">{requestError}</p>
           )}
+
           <button className="button button-primary submit-booking" type="submit" disabled={isSubmitting}>
             {isSubmitting ? (
               <>
                 <span className="small-spinner" aria-hidden="true" />
-                Connecting…
+                Sending M-Pesa prompt…
               </>
             ) : (
               <>
-                Book &amp; Pay with M-Pesa
-                <span aria-hidden="true">→</span>
+                Pay KES {room.price.toLocaleString("en-KE")} with M-Pesa →
               </>
             )}
           </button>
           <p className="secure-note">
-            <span aria-hidden="true">◈</span> Secure payment powered by M-Pesa
+            <span aria-hidden="true">◈</span> Confirmed only after Safaricom M-Pesa verification
           </p>
         </form>
       </div>
