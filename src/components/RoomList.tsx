@@ -1,9 +1,10 @@
 import type { Room } from "../types";
+import type { RoomUnit } from "../types";
 import RoomCard from "./RoomCard";
 
 interface RoomListProps {
   rooms: Room[];
-  onBook: (room: Room) => void;
+  onBook: (room: Room, unit: RoomUnit) => void;
 }
 
 export default function RoomList({ rooms, onBook }: RoomListProps) {

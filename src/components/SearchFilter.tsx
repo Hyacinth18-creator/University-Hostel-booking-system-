@@ -45,7 +45,7 @@ export default function SearchFilter({
         >
           <option value="all">All rooms</option>
           <option value="available">Available</option>
-          <option value="booked">Booked</option>
+          <option value="booked">Fully occupied</option>
         </select>
       </label>
 

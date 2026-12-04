@@ -7,12 +7,39 @@ import type {
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 const MOCK_ROOMS: Room[] = [
-  { id: 1, name: "Maple Single", price: 1000, available: true },
-  { id: 2, name: "Cedar Twin", price: 1500, available: true },
-  { id: 3, name: "Acacia Studio", price: 2200, available: true },
-  { id: 4, name: "Hillview Ensuite", price: 2800, available: false },
-  { id: 5, name: "Garden Shared", price: 1200, available: true },
-  { id: 6, name: "Courtyard Single", price: 1800, available: true },
+  {
+    id: 1,
+    name: "Maple Single",
+    price: 1000,
+    description: "A quiet, private room with the essentials for focused study and restful nights.",
+    units: [
+      { id: 1, room_number: "A101", available: true, features: ["Single bed", "Study desk", "Wardrobe", "Wi-Fi"] },
+      { id: 2, room_number: "A102", available: true, features: ["Single bed", "Study desk", "Wardrobe", "Wi-Fi"] },
+      { id: 3, room_number: "A103", available: false, features: ["Single bed", "Study desk", "Wardrobe", "Wi-Fi"] },
+    ],
+  },
+  {
+    id: 4,
+    name: "Cedar Twin",
+    price: 1500,
+    description: "A light-filled shared room with space to study, store your things and unwind.",
+    units: [
+      { id: 4, room_number: "B201", available: true, features: ["Two single beds", "Shared study desk", "Wardrobe", "Wi-Fi"] },
+      { id: 5, room_number: "B202", available: false, features: ["Two single beds", "Shared study desk", "Wardrobe", "Wi-Fi"] },
+      { id: 6, room_number: "B203", available: true, features: ["Two single beds", "Shared study desk", "Wardrobe", "Wi-Fi"] },
+    ],
+  },
+  {
+    id: 7,
+    name: "Acacia Studio",
+    price: 2200,
+    description: "A spacious private studio with an ensuite bathroom and extra room to make your own.",
+    units: [
+      { id: 7, room_number: "C301", available: true, features: ["Double bed", "Study desk", "Wardrobe", "Ensuite bathroom", "Wi-Fi"] },
+      { id: 8, room_number: "C302", available: false, features: ["Double bed", "Study desk", "Wardrobe", "Ensuite bathroom", "Wi-Fi"] },
+      { id: 9, room_number: "C303", available: true, features: ["Double bed", "Study desk", "Wardrobe", "Ensuite bathroom", "Wi-Fi"] },
+    ],
+  },
 ];
 const mockBookings = new Map<number, number>();
 

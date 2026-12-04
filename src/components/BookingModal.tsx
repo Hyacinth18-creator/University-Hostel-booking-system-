@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import type { BookingData, Room } from "../types";
+import type {
+  BookingConfirmation,
+  BookingData,
+  Room,
+  RoomUnit,
+} from "../types";
 import { bookRoom } from "../api";
 
 interface BookingModalProps {
   room: Room;
+  unit: RoomUnit;
   onClose: () => void;
-  onBooked: (bookingId: number) => void;
+  onBooked: (confirmation: BookingConfirmation) => void;
 }
 
 const PHONE_PATTERN = /^254[17]\d{8}$/;
 
 export default function BookingModal({
   room,
+  unit,
   onClose,
   onBooked,
 }: BookingModalProps) {
@@ -78,12 +85,17 @@ export default function BookingModal({
     const data: BookingData = {
       name: name.trim(),
       phone: phone.trim(),
-      room_id: room.id,
+      room_id: unit.id,
     };
     setIsSubmitting(true);
     try {
       const booking = await bookRoom(data);
-      onBooked(booking.booking_id);
+      onBooked({
+        bookingId: booking.booking_id,
+        studentName: data.name,
+        phone: data.phone,
+        selection: { room, unit },
+      });
     } catch (error: unknown) {
       setRequestError(
         error instanceof Error ? error.message : "Could not start your booking.",
@@ -131,12 +143,17 @@ export default function BookingModal({
         <div className="booking-room-summary">
           <div>
             <span className="summary-label">SELECTED ROOM</span>
-            <strong>{room.name}</strong>
+            <strong>{room.name} · {unit.room_number}</strong>
           </div>
           <strong className="summary-price">
             KES {room.price.toLocaleString("en-KE")}
           </strong>
         </div>
+        <ul className="booking-unit-features" aria-label={`Features of room ${unit.room_number}`}>
+          {unit.features.map((feature) => (
+            <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>
+          ))}
+        </ul>
 
         <form className="booking-form" onSubmit={handleSubmit} noValidate>
           <label className="form-field" htmlFor="student-name">

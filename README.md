@@ -35,6 +35,14 @@ public/images/        # Kisii campus and illustrative hostel photos
 schema.sql
 ```
 
+## Room units
+
+Each `rooms` row represents one physical unit and includes a unique `room_number`, description, amenities in `features`, price, and availability. `GET /api/rooms` groups units of the same room type for the UI. Students can select an available numbered unit in the grid; occupied units are disabled. The booking form submits that unit's database id.
+
+Run [`schema.sql`](./schema.sql) to add the inventory columns and sample units. Existing room rows receive generated room numbers and basic features; the sample inventory is inserted only when the rooms table is empty.
+
+When the polled booking status becomes `paid`, the UI shows an on-screen confirmation with the student's details, selected unit, monthly rate, included features, booking reference, and a `KSI-<room_number>` house/unit code. The current booking API is still a placeholder; replace this display code with a server-issued confirmation code when implementing real booking and payment processing. No SMS or email is sent.
+
 ## Local setup
 
 ### Preview the UI with mock data
@@ -81,7 +89,7 @@ vercel dev
 
 | Method | Path | Current behavior |
 |---|---|---|
-| GET | `/api/rooms` | Reads rooms from PostgreSQL |
+| GET | `/api/rooms` | Groups numbered units and their features from PostgreSQL |
 | POST | `/api/book` | Validates the request and returns `501 Not Implemented` |
 | GET | `/api/booking/:id` | Reads a booking status from PostgreSQL |
 | POST | `/api/callback` | Acknowledges the callback; does not update records |
@@ -101,7 +109,7 @@ Set the environment variables in the single Vercel project, including `DATABASE_
 
 ## Photo credits
 
-The Kisii Town Campus image is “Kisii is boom town” by Moshe Njema, used under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) ([source](https://commons.wikimedia.org/wiki/File:Kisii_is_boom_town.jpg)). Room-card photos are illustrative, not photos of the listed Kisii rooms: “GIM Student Hostel” by Abhijitdyp, “Nile University student room” by Chris Ikpemi, and “Spring Hostel in KNUST” by Delsek, each used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each image links to its source and displays its author and license.
+The Kisii Town Campus image is “Kisii is boom town” by Moshe Njema, used under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) ([source](https://commons.wikimedia.org/wiki/File:Kisii_is_boom_town.jpg)). Room galleries include illustrative photos, not photos of the listed Kisii rooms: “GIM Student Hostel” by Abhijitdyp, “Nile University student room” by Chris Ikpemi, and “Spring Hostel in KNUST” by Delsek, each used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each gallery photo links to its source and displays its author and license. Images from Airbnb and Booking.com are not copied into the project.
 
 ## Setup
 

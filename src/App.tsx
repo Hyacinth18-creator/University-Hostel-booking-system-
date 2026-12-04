@@ -9,7 +9,7 @@ import SearchFilter, {
   type PriceSort,
 } from "./components/SearchFilter";
 import Skeleton from "./components/Skeleton";
-import type { Room } from "./types";
+import type { BookingConfirmation, BookingSelection, Room } from "./types";
 
 export default function App() {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -18,9 +18,9 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [availability, setAvailability] = useState<AvailabilityFilter>("all");
   const [sort, setSort] = useState<PriceSort>("none");
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
-  const [retryRoom, setRetryRoom] = useState<Room | null>(null);
-  const [activeBookingId, setActiveBookingId] = useState<number | null>(null);
+  const [bookingSelection, setBookingSelection] = useState<BookingSelection | null>(null);
+  const [retrySelection, setRetrySelection] = useState<BookingSelection | null>(null);
+  const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
 
   const loadRooms = useCallback(async () => {
     setIsLoading(true);
@@ -42,10 +42,11 @@ export default function App() {
     const query = search.trim().toLocaleLowerCase();
     const result = rooms.filter((room) => {
       const matchesName = room.name.toLocaleLowerCase().includes(query);
+      const hasAvailableUnits = room.units.some((unit) => unit.available);
       const matchesAvailability =
         availability === "all" ||
-        (availability === "available" && room.available) ||
-        (availability === "booked" && !room.available);
+        (availability === "available" && hasAvailableUnits) ||
+        (availability === "booked" && !hasAvailableUnits);
       return matchesName && matchesAvailability;
     });
 
@@ -54,17 +55,21 @@ export default function App() {
     return result;
   }, [availability, rooms, search, sort]);
 
-  const availableCount = rooms.filter((room) => room.available).length;
+  const totalUnits = rooms.reduce((total, room) => total + room.units.length, 0);
+  const availableCount = rooms.reduce(
+    (total, room) => total + room.units.filter((unit) => unit.available).length,
+    0,
+  );
 
-  function handleBooked(bookingId: number) {
-    setRetryRoom(selectedRoom);
-    setSelectedRoom(null);
-    setActiveBookingId(bookingId);
+  function handleBooked(bookingConfirmation: BookingConfirmation) {
+    setRetrySelection(bookingConfirmation.selection);
+    setBookingSelection(null);
+    setConfirmation(bookingConfirmation);
   }
 
   function handleTryAgain() {
-    setActiveBookingId(null);
-    if (retryRoom?.available) setSelectedRoom(retryRoom);
+    setConfirmation(null);
+    if (retrySelection?.unit.available) setBookingSelection(retrySelection);
   }
 
   return (
@@ -125,7 +130,7 @@ export default function App() {
             </div>
             {!isLoading && !loadError && (
               <p className="room-count">
-                <strong>{availableCount}</strong> of {rooms.length} rooms available
+                <strong>{availableCount}</strong> of {totalUnits} units available
               </p>
             )}
           </div>
@@ -151,7 +156,10 @@ export default function App() {
               </button>
             </div>
           ) : filteredRooms.length > 0 ? (
-            <RoomList rooms={filteredRooms} onBook={setSelectedRoom} />
+            <RoomList
+              rooms={filteredRooms}
+              onBook={(room, unit) => setBookingSelection({ room, unit })}
+            />
           ) : (
             <div className="state-card empty-state">
               <span className="empty-illustration" aria-hidden="true">⌕</span>
@@ -185,19 +193,20 @@ export default function App() {
         <span>Find your place. Make it yours.</span>
       </footer>
 
-      {selectedRoom && (
+      {bookingSelection && (
         <BookingModal
-          room={selectedRoom}
-          onClose={() => setSelectedRoom(null)}
+          room={bookingSelection.room}
+          unit={bookingSelection.unit}
+          onClose={() => setBookingSelection(null)}
           onBooked={handleBooked}
         />
       )}
-      {activeBookingId !== null && (
+      {confirmation && (
         <PaymentStatus
-          bookingId={activeBookingId}
+          confirmation={confirmation}
           onClose={() => {
-            setActiveBookingId(null);
-            setRetryRoom(null);
+            setConfirmation(null);
+            setRetrySelection(null);
           }}
           onTryAgain={handleTryAgain}
         />

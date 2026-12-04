@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { getBookingStatus } from "../api";
-import type { BookingStatus } from "../types";
+import type { BookingConfirmation, BookingStatus } from "../types";
 
 interface PaymentStatusProps {
-  bookingId: number;
+  confirmation: BookingConfirmation;
   onClose: () => void;
   onTryAgain: () => void;
 }
 
 export default function PaymentStatus({
-  bookingId,
+  confirmation,
   onClose,
   onTryAgain,
 }: PaymentStatusProps) {
+  const { bookingId, studentName, phone, selection } = confirmation;
+  const { room, unit } = selection;
   const [status, setStatus] = useState<BookingStatus>("pending");
   const [pollError, setPollError] = useState("");
   const [timedOut, setTimedOut] = useState(false);
@@ -57,7 +59,7 @@ export default function PaymentStatus({
   return (
     <div className="modal-backdrop">
       <section
-        className="payment-panel"
+        className={`payment-panel ${isPaid ? "has-confirmation" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="payment-title"
@@ -87,6 +89,32 @@ export default function PaymentStatus({
               ? "No payment was received for this booking. You can try again when you’re ready."
               : "Check your phone and enter your M-Pesa PIN to complete your booking."}
         </p>
+        {isPaid && (
+          <div className="confirmation-details" aria-label="Booking confirmation details">
+            <div className="confirmation-code">
+              <div>
+                <span>HOUSE CODE</span>
+                <strong>KSI-{unit.room_number}</strong>
+              </div>
+              <span className="confirmation-badge">Confirmed</span>
+            </div>
+            <dl className="confirmation-grid">
+              <div><dt>Student</dt><dd>{studentName}</dd></div>
+              <div><dt>Room type</dt><dd>{room.name}</dd></div>
+              <div><dt>Room number</dt><dd>{unit.room_number}</dd></div>
+              <div><dt>Monthly rate</dt><dd>KES {room.price.toLocaleString("en-KE")}</dd></div>
+              <div><dt>M-Pesa number</dt><dd>{phone.slice(0, 4)} **** {phone.slice(-3)}</dd></div>
+              <div><dt>Booking reference</dt><dd>HB-{bookingId}</dd></div>
+            </dl>
+            <div className="confirmation-amenities">
+              <span>UNIT DETAILS</span>
+              <p>{unit.features.join(" · ")}</p>
+            </div>
+            <p className="confirmation-note">
+              Keep your house code and booking reference for check-in.
+            </p>
+          </div>
+        )}
         {pollError && !isFailed && !isPaid && (
           <p className="payment-poll-error" role="status">{pollError} We’ll keep trying.</p>
         )}
